@@ -416,6 +416,30 @@
     return out.slice(0, max);
   }
 
-  RA.logic = { SCHEMA: 1, notificationPlan, hashId, FREQ, r2, isNum, uid, pad, todayISO, parse, diffDays, addDays, addMonths, genSchedule, contractEnd, contractStatus, paidOf, remOf, instStatus, lastPayDate, tenantOf, unitOf, flat, unitState, vacantDays, unitNext, occupancy, years, stats, billCons, billFlag, alerts, nextReceipt, markPastPaid, terminate, waPhone, waLink, toCSV, makeDemo };
+  /* ---------- استيراد بيانات الوحدات (دمج بالاسم، بدون مسح أي شي) ----------
+     الملف: { "type": "units-import", "units": [ { "name": "شقة 1", "electricMeter": "...", "electricAccount": "...", "waterMeter": "...", "waterAccount": "..." } ] } */
+  const UNIT_IMPORT_FIELDS = ['electricMeter', 'electricAccount', 'waterMeter', 'waterAccount'];
+  const normName = (s) => String(s == null ? '' : s).replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 1632)).replace(/\s+/g, ' ').trim().toLowerCase();
+  const isUnitsImport = (o) => !!(o && typeof o === 'object' && o.type === 'units-import' && Array.isArray(o.units));
+
+  function planUnitsImport(db, obj) {
+    const byName = new Map(db.units.map((u) => [normName(u.name), u]));
+    const updates = [];
+    const missing = [];
+    for (const row of obj.units) {
+      if (!row || typeof row !== 'object') continue;
+      const unit = byName.get(normName(row.name));
+      if (!unit) { if (row.name) missing.push(String(row.name)); continue; }
+      const data = {};
+      for (const f of UNIT_IMPORT_FIELDS) {
+        if (row[f] == null || String(row[f]).trim() === '') continue;
+        data[f] = String(row[f]).trim();
+      }
+      if (Object.keys(data).length) updates.push({ unit, data });
+    }
+    return { updates, missing };
+  }
+
+  RA.logic = { SCHEMA: 1, isUnitsImport, planUnitsImport, notificationPlan, hashId, FREQ, r2, isNum, uid, pad, todayISO, parse, diffDays, addDays, addMonths, genSchedule, contractEnd, contractStatus, paidOf, remOf, instStatus, lastPayDate, tenantOf, unitOf, flat, unitState, vacantDays, unitNext, occupancy, years, stats, billCons, billFlag, alerts, nextReceipt, markPastPaid, terminate, waPhone, waLink, toCSV, makeDemo };
   if (typeof module !== 'undefined' && module.exports) module.exports = RA.logic;
 })(typeof window !== 'undefined' ? window : globalThis);

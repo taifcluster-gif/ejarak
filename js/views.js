@@ -224,7 +224,8 @@
       '<button type="button" class="btn ghost small" data-act="editUnit" data-id="' + id + '">' + ic('edit', 16) + ' ' + esc(t('edit')) + '</button></div>';
     h += '<section class="card"><div class="split"><h2>' + esc(u.name) + '</h2>' + unitChip(stt.status) + '</div><dl class="kv">' +
       kv(t('f_kind'), esc(t('kind_' + (u.kind || 'apartment')))) + (u.floor ? kv(t('f_floor'), esc(u.floor)) : '') + (u.rooms ? kv(t('f_rooms_n'), esc(u.rooms)) : '') +
-      (u.electricMeter ? kv(t('f_emeter'), '<span class="ltr">' + esc(u.electricMeter) + '</span>') : '') + (u.waterMeter ? kv(t('f_wmeter'), '<span class="ltr">' + esc(u.waterMeter) + '</span>') : '') +
+      (u.electricMeter ? kv(t('f_emeter'), '<span class="ltr">' + esc(u.electricMeter) + '</span>') : '') + (u.electricAccount ? kv(t('f_eacct'), '<span class="ltr">' + esc(u.electricAccount) + '</span>') : '') +
+      (u.waterMeter ? kv(t('f_wmeter'), '<span class="ltr">' + esc(u.waterMeter) + '</span>') : '') + (u.waterAccount ? kv(t('f_wacct'), '<span class="ltr">' + esc(u.waterAccount) + '</span>') : '') +
       (u.notes ? kv(t('f_notes'), esc(u.notes)) : '') + '</dl></section>';
 
     if (c) {
@@ -453,7 +454,7 @@
   function openUnit(id) {
     const d = D();
     const u = id ? L.unitOf(d, id) : null;
-    const v = u || { name: '', kind: 'apartment', floor: '', rooms: '', electricMeter: '', waterMeter: '', maintenance: false, notes: '' };
+    const v = u || { name: '', kind: 'apartment', floor: '', rooms: '', electricMeter: '', electricAccount: '', waterMeter: '', waterAccount: '', maintenance: false, notes: '' };
     const kinds = ['apartment', 'room', 'shop', 'other'].map((k) => ({ value: k, label: t('kind_' + k) }));
     ui.openModal(ui.sheetHead(t(u ? 'edit_unit' : 'add_unit')) + '<form class="form" data-form="unit" data-id="' + (id || '') + '">' + ui.fields([
       { name: 'name', label: t('f_unit_name'), value: v.name, required: true, placeholder: t('f_unit_ph') },
@@ -461,7 +462,9 @@
       { name: 'floor', label: t('f_floor'), value: v.floor },
       { name: 'rooms', label: t('f_rooms_n'), type: 'number', min: 0, step: 1, value: v.rooms },
       { name: 'electricMeter', label: t('f_emeter'), value: v.electricMeter, ltr: true },
+      { name: 'electricAccount', label: t('f_eacct'), value: v.electricAccount, ltr: true },
       { name: 'waterMeter', label: t('f_wmeter'), value: v.waterMeter, ltr: true },
+      { name: 'waterAccount', label: t('f_wacct'), value: v.waterAccount, ltr: true },
       { name: 'maintenance', label: t('f_maint'), type: 'checkbox', value: v.maintenance },
       { name: 'notes', label: t('f_notes'), type: 'textarea', value: v.notes },
     ]) + '<div class="btn-row"><button class="btn primary" type="submit">' + esc(t('save')) + '</button>' + (u ? '<button type="button" class="btn ghost danger-t" data-act="deleteUnit" data-id="' + id + '">' + esc(t('delete')) + '</button>' : '') + '</div></form>');
@@ -613,6 +616,17 @@
   ui.importText = (text) => {
     let obj = null;
     try { obj = JSON.parse(text); } catch (e) { /* ignore */ }
+    if (L.isUnitsImport(obj)) {
+      const plan = L.planUnitsImport(D(), obj);
+      if (!plan.updates.length) { ui.toast(t('import_units_none')); return; }
+      const names = plan.updates.map((x) => x.unit.name).join(t('list_sep'));
+      const msg = t('import_units_confirm', { n: plan.updates.length, names }) + (plan.missing.length ? ' ' + t('import_units_missing', { names: plan.missing.join(t('list_sep')) }) : '');
+      ui.confirm(msg, () => {
+        plan.updates.forEach((x) => Object.assign(x.unit, x.data));
+        ui.save(); render(); ui.toast(t('import_units_ok', { n: plan.updates.length }));
+      }, t('yes_update'));
+      return;
+    }
     if (!RA.store.validImport(obj)) { ui.toast(t('err_import')); return; }
     ui.confirm(t('confirm_import'), () => { RA.store.replace(obj); ui.save(); RA.applyPrefs(); S.tab = 'home'; S.unitId = null; render(true); ui.toast(t('import_ok')); }, t('yes_replace'));
   };
@@ -640,8 +654,8 @@
       rows.push([t('f_unit'), t('f_tenant'), t('f_ejar'), t('f_start'), t('f_end'), t('f_months'), t('f_rent_year'), t('f_freq'), t('f_deposit'), t('status'), t('f_end_date')]);
       d.contracts.forEach((c) => rows.push([U(c.unitId), T(c.tenantId), c.ejarNo, c.start, L.contractEnd(c), c.months, c.annualRent, t('freq_' + c.freq), c.deposit || 0, t('cs_' + L.contractStatus(c, ymd)), c.terminatedAt || '']));
     } else if (k === 'units') {
-      rows.push([t('f_unit_name'), t('f_kind'), t('f_floor'), t('f_rooms_n'), t('f_emeter'), t('f_wmeter'), t('status'), t('f_tenant')]);
-      d.units.slice().sort(byName).forEach((u) => { const s = L.unitState(d, u, ymd); rows.push([u.name, t('kind_' + (u.kind || 'apartment')), u.floor, u.rooms, u.electricMeter, u.waterMeter, t('us_' + s.status), s.contract ? T(s.contract.tenantId) : '']); });
+      rows.push([t('f_unit_name'), t('f_kind'), t('f_floor'), t('f_rooms_n'), t('f_emeter'), t('f_eacct'), t('f_wmeter'), t('f_wacct'), t('status'), t('f_tenant')]);
+      d.units.slice().sort(byName).forEach((u) => { const s = L.unitState(d, u, ymd); rows.push([u.name, t('kind_' + (u.kind || 'apartment')), u.floor, u.rooms, u.electricMeter, u.electricAccount, u.waterMeter, u.waterAccount, t('us_' + s.status), s.contract ? T(s.contract.tenantId) : '']); });
     } else if (k === 'tenants') {
       rows.push([t('f_tenant_name'), t('f_phone'), t('f_nid'), t('f_emg'), t('f_iban'), t('f_unit')]);
       d.tenants.slice().sort(byName).forEach((x) => { const c = d.contracts.find((cc) => cc.tenantId === x.id && L.contractStatus(cc, ymd) === 'active'); rows.push([x.name, x.phone, x.nationalId, x.emergencyPhone, x.iban, c ? U(c.unitId) : '']); });
@@ -674,7 +688,7 @@
     if (!v.name) { ui.toast(t('err_name')); return; }
     const dup = d.units.some((u) => u.name === v.name && u.id !== ds.id);
     if (dup) { ui.toast(t('err_dup_unit')); return; }
-    const data = { name: v.name, kind: v.kind, floor: v.floor, rooms: v.rooms, electricMeter: v.electricMeter, waterMeter: v.waterMeter, maintenance: !!v.maintenance, notes: v.notes };
+    const data = { name: v.name, kind: v.kind, floor: v.floor, rooms: v.rooms, electricMeter: v.electricMeter, electricAccount: v.electricAccount, waterMeter: v.waterMeter, waterAccount: v.waterAccount, maintenance: !!v.maintenance, notes: v.notes };
     if (ds.id) Object.assign(L.unitOf(d, ds.id), data);
     else d.units.push(Object.assign({ id: L.uid(), ownerId: d.owners[0].id, buildingId: d.buildings[0].id }, data));
     done('saved');

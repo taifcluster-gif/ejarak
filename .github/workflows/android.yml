@@ -43,6 +43,18 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Stable debug signing key (optional)
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_B64" ]; then
+            mkdir -p ~/.android
+            echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            echo "Using the stable debug keystore from secrets"
+          else
+            echo "No DEBUG_KEYSTORE_B64 secret: the APK gets a temporary key, so each new build must be installed after uninstalling the old one"
+          fi
+
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build debug APK

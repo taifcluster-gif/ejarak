@@ -85,4 +85,20 @@ ok('إشعارات: تذكير القراءات يوم 25 القادم', () => {
   assert.equal(plan2.find((p) => p.key.startsWith('m')).date, '2026-12-25');
 });
 
+ok('استيراد الوحدات: يدمج بالاسم ولا يمس غيره', () => {
+  const e = mkdb();
+  e.units = [{ id: 'u1', name: 'شقة 1', electricMeter: '', notes: 'ملاحظة' }, { id: 'u2', name: 'شقة 2' }];
+  const file = { type: 'units-import', units: [
+    { name: 'شقة ١', electricMeter: ' SMR1 ', electricAccount: '301' },
+    { name: 'شقة 9', electricMeter: 'X' },
+    { name: 'شقة 2', electricMeter: '', waterAccount: '' },
+  ] };
+  assert.ok(L.isUnitsImport(file)); assert.ok(!L.isUnitsImport({ units: [] }));
+  const plan = L.planUnitsImport(e, file);
+  assert.equal(plan.updates.length, 1); assert.deepEqual(plan.missing, ['شقة 9']);
+  plan.updates.forEach((x) => Object.assign(x.unit, x.data));
+  assert.equal(e.units[0].electricMeter, 'SMR1'); assert.equal(e.units[0].electricAccount, '301'); assert.equal(e.units[0].notes, 'ملاحظة');
+  assert.equal(e.units[1].electricMeter, undefined, 'الحقول الفاضية ما تمسح ولا تكتب');
+});
+
 console.log('\nتمت ' + n + ' اختبارات بنجاح');
